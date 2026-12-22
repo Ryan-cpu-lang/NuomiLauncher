@@ -972,7 +972,14 @@
             (write-auth-status (str "pending|" user-code "|" veri-uri))
             (proc-run "powershell" (list "-NoProfile" "-Command"
                         (str "Set-Clipboard -Value '" user-code "'")))
-            (proc-run "cmd" (list "/c" "start" "" (str "\"" veri-uri "\"")))
+            ;; ⚠️ 别用 cmd /c start: buildCmdLine 会把 URL 外层引号转义成 \",
+            ;;    cmd 不认 CRT 的 \" 转义, 会当成文件路径 -> 弹「找不到 \\https://...\」。
+            ;;    改用 rundll32 直接调 ShellExecute(默认浏览器), 无 cmd 引号坑。
+            ;;    同时用 proc-spawn(非阻塞)+proc-close: proc-run 要等管道 EOF,
+            ;;    而 start/rundll32 拉起的进程会继承管道写端 -> 父进程永远等不到 -> GUI 卡死。
+            (let ((bh (proc-spawn "rundll32"
+                        (list "url.dll,FileProtocolHandler" veri-uri))))
+              (if (>= bh 0) (proc-close bh) 0))
             (let ((resp (ms-poll-token dev-code interval expires-in)))
               (if (null? resp)
                   (begin (write-auth-status "error|登录超时, 请重新点一次登录")

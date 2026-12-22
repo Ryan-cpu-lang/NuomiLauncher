@@ -57,3 +57,21 @@ README.md
 ```
 
 > v1.0.1 用户：直接下载本页全部文件覆盖到原目录即可，`%USERPROFILE%/.nuomi-mc/` 下的账户与配置不受影响。
+
+---
+
+## v1.0.2 热修（同日追加，覆盖 Release 资产）
+
+> 用户实测反馈两点：① 点微软登录弹「Windows 找不到文件 \\https://www.microsoft.com/link\\」；
+> ② 点登录后 GUI 窗口标题变「N（未响应）」。两处都已修复并覆盖到同一 Release 的资产。
+
+- **浏览器打开失败**：原先用系统 shell 的 start 拼接命令行时，`buildCmdLine` 会把 URL 外层引号转义成反斜杠+引号，
+  而 shell 层不认 CRT 的转义，把 URL 当成文件路径 → 弹「找不到文件」。改用系统 ShellExecute 入口
+  直接打开 URL，绕开引号解析。
+- **GUI 未响应**：`proc-run` 是同步阻塞的（要等管道 EOF），而 start 拉起的后台进程继承了
+  管道写端，父进程永远等不到 EOF → GUI 主线程卡死。两处后台启动（`spawn` / `spawn-auth`）
+  和打开浏览器都改成非阻塞启动 + 立刻释放句柄。
+- 实测：点登录按钮后 GUI 通过 SendMessageTimeout 探测 0.01 秒响应（修复前卡死）；
+  后台 `nuomiw.exe` 正常拉起；`auth-ms` 全流程走到设备码阶段，`auth_result.txt` 正常写入
+  `pending|CODE|https://www.microsoft.com/link`，不再弹「找不到文件」。
+
