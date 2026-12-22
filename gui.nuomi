@@ -78,7 +78,7 @@
 (define GAME_DIR (let ((d (getenv "NUOMI_GAME_DIR")))
                    (if (or (null? d) (equal? d "")) (str (getenv "USERPROFILE") "/.nuomi-mc") d)))
 (define VERSION "1.21.4")
-(define APP_VER "v1.0.3")
+(define APP_VER "v1.0.4")
 (define status-msg "从左侧选择操作 / 按钮需再点一次确认")
 (define pstage "") (define pcur 0) (define ptotal 0) (define busy false)
 (define focus "name")        ;; "name" | "path" | ""
@@ -128,12 +128,12 @@
 ;;    旧版用 (* (length s) 8) 会把中文高估 1.5 倍, 按钮文字明显偏左;
 ;;    取 6px/字节折中(纯中文 18px/字≈实际16px, 纯 ASCII 6px≈实际8px)。
 ;; 文字宽度估算(实测 13px 粗体: CJK 约 12.8px/字 = 3 字节 -> 4.5px/字节, ASCII 约 7.2px/字节)
-(define (labelw s) (* (length s) 5))
+(define (labelw s) (floor (/ (* (length s) 5) 2)))
 (define (center-x rx rw s) (+ rx (floor (/ (- rw (labelw s)) 2))))
 ;; 纯 ASCII 标签(如 LittleSkin)用 7.2px/字节
 (define (center-ascii rx rw s) (+ rx (floor (/ (- rw (* (length s) 8)) 2))))
 ;; 大字号(scale 2, 22px 粗体)居中: 中文约 21px/字 ≈ 7px/字节
-(define (center-x2 rx rw s) (+ rx (floor (/ (- rw (* (length s) 9)) 2))))
+(define (center-x2 rx rw s) (+ rx (floor (/ (- rw (* (length s) 5)) 2))))
 
 ;; ---------- 小工具 ----------
 ;; 密码掩码: 生成与原文等长的 ******
@@ -172,7 +172,7 @@
     "；" "； "))
 
 ;; 单行最大字节数(约 6px/字节, 主区宽 344px, 留余量)
-(define MSG_MAX_BYTES 42)
+(define MSG_MAX_BYTES 54)
 
 ;; 多行提示(标题下方): 错误红 / 成功绿 / 默认灰
 ;; 按词折行, 最多 2 行, 既不乱码也不压到下方卡片
@@ -205,7 +205,7 @@
 ;; 通用输入框(圆角 + 内底 + 聚焦高亮 + 闪烁光标, 文字/光标按高度垂直居中)
 (define (draw-input ui x y w h active placeholder value)
   (define ty (floor (/ (- h 12) 2)))
-  (define cy (floor (/ (- h 18) 2)))
+  (define cy (floor (/ (- h 12) 2)))
   (if active (window-shape ui 6 (- x 1) (- y 1) (+ w 2) (+ h 2) ACCENT_DK 11) 0)
   (window-shape ui 6 x y w h (if active ACCENT BORDER) 10)
   (window-shape ui 6 (+ x 1) (+ y 1) (- w 2) (- h 2) INPUT_BG 9)
@@ -213,7 +213,7 @@
       (window-text ui (+ x 12) (+ y ty) 1 placeholder DIM2)
       (window-text ui (+ x 12) (+ y ty) 1 value TEXT))
   (if (and active (< (% frame 40) 20))
-      (window-shape ui 1 (+ x 12 (* (length value) 8)) (+ y cy) 2 18 TEXT) 0))
+      (window-shape ui 1 (+ x 12 (floor (/ (* (length value) 5) 2))) (+ y cy) 2 12 TEXT) 0))
 
 ;; ---------- 账户读写 ----------
 ;; 读取 accounts.txt, 每行: type \t name \t uuid \t token \t extra1 \t extra2 \t expires
