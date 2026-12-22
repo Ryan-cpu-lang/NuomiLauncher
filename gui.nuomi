@@ -9,32 +9,32 @@
 ;; 语法自检开关
 (define IS_TEST (not (null? (getenv "NUOMI_GUI_TEST"))))
 
-;; ---------- 配色 (深蓝灰渐变分层; 克制强调色, 细线条 + 大留白) ----------
+;; ---------- 配色 (PCL 风: 浅灰蓝底 + 白卡片 + 亮蓝主按钮) ----------
 (define WIN_W 560)
 (define WIN_H 560)
 (define (rgb r g b) (+ (* r 65536) (* g 256) b))
-(define BG       (rgb 18 20 27))      ;; 主区背景
-(define SIDEBAR  (rgb 23 26 35))      ;; 侧栏(比主区略深)
-(define CARD     (rgb 30 34 45))      ;; 卡片底
-(define PANEL    (rgb 38 43 56))      ;; 次级按钮 / 标签底
-(define SEPLINE  (rgb 46 52 68))      ;; 分隔线 / 描边
-(define BORDER   (rgb 58 65 85))      ;; 输入框描边
-(define INPUT_BG (rgb 14 16 22))      ;; 输入框内底
-(define ACCENT   (rgb 108 124 250))   ;; 柔和靛蓝
-(define ACCENT_HI(rgb 143 157 255))   ;; 高亮态
-(define ACCENT_DK(rgb 74 88 190))     ;; 按钮底部细边
-(define LOGO     (rgb 151 122 255))   ;; 品牌紫
-(define CYAN     (rgb 88 206 214))    ;; 点缀青
-(define BTN_DIS  (rgb 40 45 58))      ;; 禁用底
-(define TEXT     (rgb 238 241 248))   ;; 主文字
-(define DIM      (rgb 158 166 184))   ;; 次级文字
-(define DIM2     (rgb 114 122 142))   ;; 弱化文字
-(define GREEN    (rgb 91 206 140))
-(define RED      (rgb 236 112 122))
-(define AMBER    (rgb 242 184 96))    ;; 二次确认(琥珀)
-(define AMBER_HI (rgb 250 208 140))
+(define BG       (rgb 244 247 252))   ;; 主区背景
+(define SIDEBAR  (rgb 235 240 250))   ;; 侧栏
+(define CARD     (rgb 255 255 255))   ;; 卡片底
+(define PANEL    (rgb 225 232 245))   ;; 次级按钮 / 标签底
+(define SEPLINE  (rgb 210 218 235))   ;; 分隔线 / 描边
+(define BORDER   (rgb 185 198 220))   ;; 输入框描边
+(define INPUT_BG (rgb 255 255 255))   ;; 输入框内底
+(define ACCENT   (rgb 59 130 246))    ;; PCL 蓝
+(define ACCENT_HI(rgb 96 165 250))    ;; 高亮蓝
+(define ACCENT_DK(rgb 37 99 235))     ;; 按钮底部深蓝
+(define LOGO     (rgb 99 102 241))    ;; 品牌紫蓝
+(define CYAN     (rgb 14 165 207))    ;; 点缀青
+(define BTN_DIS  (rgb 226 232 240))   ;; 禁用底
+(define TEXT     (rgb 30 41 59))      ;; 主文字
+(define DIM      (rgb 100 116 139))   ;; 次级文字
+(define DIM2     (rgb 148 163 184))   ;; 弱化文字
+(define GREEN    (rgb 34 197 94))
+(define RED      (rgb 239 68 68))
+(define AMBER    (rgb 245 158 11))    ;; 二次确认(琥珀)
+(define AMBER_HI (rgb 251 191 36))
 (define WHITE    (rgb 255 255 255))
-(define DARK     (rgb 26 29 38))      ;; 琥珀按钮上的深色字
+(define DARK     (rgb 30 41 59))      ;; 琥珀按钮上的深色字
 
 ;; ---------- 几何 ----------
 (define SB_W 160)                    ;; 侧栏宽
@@ -70,7 +70,7 @@
 (define LSB_X MAIN_X) (define LSB_Y 396) (define LSB_W 256) (define LSB_H 36)
 ;; LittleSkin 右侧「刷新」: 与微软那个共用同一宽度/位置, 走 auth-refresh 按账户类型分流
 (define LS_REFRESH_X MS_REFRESH_X) (define LS_REFRESH_W MS_REFRESH_W)
-(define AC_TITLE_Y 444) (define AC_LIST_Y 460) (define AC_ITEM_H 22) (define AC_MAX 4)
+(define AC_TITLE_Y 436) (define AC_LIST_Y 464) (define AC_ITEM_H 22) (define AC_MAX 3)
 
 ;; ---------- 状态 ----------
 (define USERNAME (let ((u (getenv "NUOMI_USERNAME")))
@@ -78,7 +78,7 @@
 (define GAME_DIR (let ((d (getenv "NUOMI_GAME_DIR")))
                    (if (or (null? d) (equal? d "")) (str (getenv "USERPROFILE") "/.nuomi-mc") d)))
 (define VERSION "1.21.4")
-(define APP_VER "v1.0.2")
+(define APP_VER "v1.0.3")
 (define status-msg "从左侧选择操作 / 按钮需再点一次确认")
 (define pstage "") (define pcur 0) (define ptotal 0) (define busy false)
 (define focus "name")        ;; "name" | "path" | ""
@@ -128,12 +128,12 @@
 ;;    旧版用 (* (length s) 8) 会把中文高估 1.5 倍, 按钮文字明显偏左;
 ;;    取 6px/字节折中(纯中文 18px/字≈实际16px, 纯 ASCII 6px≈实际8px)。
 ;; 文字宽度估算(实测 13px 粗体: CJK 约 12.8px/字 = 3 字节 -> 4.5px/字节, ASCII 约 7.2px/字节)
-(define (labelw s) (floor (/ (* (length s) 9) 2)))
+(define (labelw s) (* (length s) 5))
 (define (center-x rx rw s) (+ rx (floor (/ (- rw (labelw s)) 2))))
 ;; 纯 ASCII 标签(如 LittleSkin)用 7.2px/字节
-(define (center-ascii rx rw s) (+ rx (floor (/ (- rw (floor (/ (* (length s) 36) 5))) 2))))
+(define (center-ascii rx rw s) (+ rx (floor (/ (- rw (* (length s) 8)) 2))))
 ;; 大字号(scale 2, 22px 粗体)居中: 中文约 21px/字 ≈ 7px/字节
-(define (center-x2 rx rw s) (+ rx (floor (/ (- rw (* (length s) 7)) 2))))
+(define (center-x2 rx rw s) (+ rx (floor (/ (- rw (* (length s) 9)) 2))))
 
 ;; ---------- 小工具 ----------
 ;; 密码掩码: 生成与原文等长的 ******
@@ -146,6 +146,9 @@
 ;; 截断显示(uuid 只显示前 8 位)
 (define (head8 s)
   (if (> (length s) 8) (str (substring s 0 8) "") s))
+;; CID 显示缩短(36 位在 15px 字下会溢出输入框): 前 24 位 + ..
+(define (cid-short s)
+  (if (> (length s) 26) (str (substring s 0 24) "..") s))
 ;; 账户类型 -> 中文标签
 (define (type-label t)
   (if (equal? t "microsoft") "微软正版"
@@ -169,7 +172,7 @@
     "；" "； "))
 
 ;; 单行最大字节数(约 6px/字节, 主区宽 344px, 留余量)
-(define MSG_MAX_BYTES 54)
+(define MSG_MAX_BYTES 42)
 
 ;; 多行提示(标题下方): 错误红 / 成功绿 / 默认灰
 ;; 按词折行, 最多 2 行, 既不乱码也不压到下方卡片
@@ -190,13 +193,13 @@
                 (set! cur w)
                 (if (> (+ (length cur) (length w) 1) MSG_MAX_BYTES)
                     (begin
-                      (window-text ui x (+ y (* line 16)) 1 cur color)
+                      (window-text ui x (+ y (* line 18)) 1 cur color)
                       (set! line (+ line 1))
                       (set! cur w))
                     (set! cur (str cur " " w))))))
       (set! i (+ i 1))))
   (if (and (< line 2) (not (equal? cur "")))
-      (window-text ui x (+ y (* line 16)) 1 cur color)
+      (window-text ui x (+ y (* line 18)) 1 cur color)
       0))
 
 ;; 通用输入框(圆角 + 内底 + 聚焦高亮 + 闪烁光标, 文字/光标按高度垂直居中)
@@ -272,42 +275,60 @@
   0)
 
 ;; ---------- 绘图: 侧栏 ----------
-;; 导航项: 极简圆点 + 文字; 选中态柔和底色 + 左侧细强调条(不用粗糙几何图标)
+;; 导航项: PCL 风色块图标 + 文字; 选中态亮蓝底 + 白字 + 左侧白条
 (define (draw-nav-item ui y label kind active)
-  (define dx (+ NAV_X 10))
-  (define dy (+ y 23))
+  (define ix (+ NAV_X 12))
+  (define iy (+ y 9))
+  ;; 图标底固定白/浅色, 符号用强调色 —— 两者必须反色, 否则符号被底色吞掉
+  (define ic (if active ACCENT WHITE))
+  (window-shape ui 6 NAV_X y NAV_W NAV_H
+    (if active ACCENT (if (equal? kind "launch") PANEL SIDEBAR)) 12)
   (if active
+      (window-shape ui 6 (+ NAV_X 2) (+ y 10) 3 (- NAV_H 20) WHITE 2)
+      0)
+  (window-shape ui 6 ix iy 26 26 (if active WHITE ACCENT) 8)
+  (if (equal? kind "launch")
       (begin
-        (window-shape ui 6 NAV_X y NAV_W NAV_H PANEL 10)
-        (window-shape ui 6 NAV_X (+ y 9) 3 (- NAV_H 18) ACCENT 2)
-        (window-shape ui 6 dx (- dy 3) 6 6 ACCENT 3)
-        (window-text ui (+ NAV_X 30) (+ y 17) 1 label TEXT))
-      (begin
-        (window-shape ui 6 dx (- dy 3) 6 6 DIM2 3)
-        (window-text ui (+ NAV_X 30) (+ y 17) 1 label DIM))))
+        (window-shape ui 6 (- (+ ix 13) 6) (- (+ iy 13) 6) 4 12 ic 2)
+        (window-shape ui 6 (- (+ ix 13) 2) (- (+ iy 13) 4) 4 8 ic 2)
+        (window-shape ui 6 (+ (+ ix 13) 2) (- (+ iy 13) 2) 4 4 ic 2))
+      (if (equal? kind "download")
+          (begin
+            (window-shape ui 6 (+ ix 11) (- (+ iy 13) 8) 4 9 ic 2)
+            (window-shape ui 6 (+ ix 7) (- (+ iy 13) 1) 12 3 ic 2)
+            (window-shape ui 6 (+ ix 9) (+ (+ iy 13) 2) 8 3 ic 2)
+            (window-shape ui 6 (+ ix 11) (+ (+ iy 13) 5) 4 3 ic 2))
+          (begin
+            (window-shape ui 6 (+ ix 9) (- (+ iy 13) 7) 8 8 ic 4)
+            (window-shape ui 6 (+ ix 6) (+ (+ iy 13) 2) 14 8 ic 4))))
+  (window-text ui (+ NAV_X 48) (+ y 14) 1 label
+    (if active WHITE (if (equal? kind "launch") TEXT DIM))))
 
 (define (draw-sidebar ui)
   (window-fill ui 0 0 SB_W WIN_H SIDEBAR)
   (window-shape ui 1 SB_W 0 1 WIN_H SEPLINE)
-  ;; logo: 简洁圆角方块 + N
-  (window-shape ui 6 20 28 38 38 LOGO 11)
-  (window-text ui 33 36 2 "N" WHITE)
-  ;; 品牌
-  (window-text ui 68 30 2 "Nuomi" WHITE)
-  (window-text ui 70 64 1 "LAUNCHER" DIM2)
-  ;; 分隔
-  (window-shape ui 1 16 92 NAV_W 1 SEPLINE 0)
-  ;; 导航
+  ;; logo
+  (window-shape ui 6 20 24 42 42 LOGO 12)
+  (window-shape ui 6 25 28 32 7 ACCENT_HI 4)
+  (window-text ui 34 30 2 "N" WHITE)
+  (window-text ui 72 25 2 "Nuomi" TEXT)
+  (window-text ui 74 62 1 "LAUNCHER" DIM)
+  (window-shape ui 1 16 94 NAV_W 1 SEPLINE 0)
   (draw-nav-item ui NAV1_Y "启动游戏" "launch" (equal? nav "launch"))
   (draw-nav-item ui NAV2_Y "下载资源" "download" (equal? nav "download"))
   (draw-nav-item ui NAV3_Y "账户登录" "account" (equal? nav "account"))
-  ;; 底部版本卡(细边框, 不用实心块)
-  (window-shape ui 7 16 (- WIN_H 68) NAV_W 50 SEPLINE 10)
-  (window-shape ui 6 26 (- WIN_H 53) 7 7 CYAN 4)
+  ;; 底部版本卡: 白卡片 + 青色状态点
+  (window-shape ui 6 16 (- WIN_H 68) NAV_W 50 CARD 12)
+  (window-shape ui 7 16 (- WIN_H 68) NAV_W 50 SEPLINE 12)
+  (window-shape ui 6 26 (- WIN_H 53) 8 8 GREEN 4)
   (window-text ui 40 (- WIN_H 56) 1 (str "Nuomi " APP_VER) TEXT)
   (window-text ui 26 (- WIN_H 34) 1 (str "MC " VERSION " / 开源") DIM2))
 
 ;; ---------- 绘图: 启动/下载页 ----------
+(define (section-label ui x y label)
+  (window-shape ui 6 x y 3 14 ACCENT 1)
+  (window-text ui (+ x 10) y 1 label DIM))
+
 (define (draw-launch ui)
   (define is-launch (equal? nav "launch"))
   (define title (if is-launch "启动游戏" "下载资源"))
@@ -316,51 +337,49 @@
                      (if (equal? pending "launch") "确认启动" "启动游戏")
                      (if (equal? pending "download") "确认下载" "下载资源")))
   (define is-pending (equal? pending nav))
-  ;; 大标题 + 版本徽标 + 副标题 + 分隔线
-  (window-text ui MAIN_X 36 2 title WHITE)
-  (window-shape ui 6 (+ MAIN_X 112) 41 62 20 PANEL 10)
-  (window-text ui (+ MAIN_X 120) 44 1 (str "MC " VERSION) ACCENT_HI)
-  (window-text ui MAIN_X 72 1 sub DIM)
-  (window-shape ui 1 MAIN_X 98 MAIN_W 1 SEPLINE 0)
-  ;; 玩家名
-  (window-text ui NAME_X (- NAME_Y 20) 1 "玩家名" DIM2)
+  ;; 大标题 + 副标题 + 分隔线
+  (window-text ui MAIN_X 32 2 title TEXT)
+  (window-shape ui 6 (+ MAIN_X 124) 35 78 22 ACCENT 11)
+  (window-text ui (+ MAIN_X 130) 38 1 (str "MC " VERSION) WHITE)
+  (window-text ui MAIN_X 70 1 sub DIM)
+  (window-shape ui 1 MAIN_X 94 MAIN_W 1 SEPLINE 0)
+  ;; 玩家名 + 游戏目录
+  (section-label ui NAME_X (- NAME_Y 24) "玩家名")
   (draw-input ui NAME_X NAME_Y NAME_W NAME_H (and (equal? focus "name") (not busy))
               "输入玩家名" USERNAME)
-  ;; 游戏目录
-  (window-text ui PATH_X (- PATH_Y 20) 1 "游戏目录" DIM2)
+  (section-label ui PATH_X (- PATH_Y 24) "游戏目录")
   (draw-input ui PATH_X PATH_Y PATH_W PATH_H (and (equal? focus "path") (not busy))
               "输入游戏目录" GAME_DIR)
-  ;; 浏览按钮: 细描边次级按钮
   (window-shape ui 6 BROWSE_X BROWSE_Y BROWSE_W BROWSE_H PANEL 10)
-  (window-shape ui 7 BROWSE_X BROWSE_Y BROWSE_W BROWSE_H SEPLINE 10)
-  (window-text ui (center-x BROWSE_X BROWSE_W "浏览") (+ BROWSE_Y 13) 1 "浏览"
-                (if busy DIM2 ACCENT_HI))
-  ;; 主按钮: 纯色 + 底部细边; 待确认变琥珀(深色字), 忙碌禁用
+  (window-shape ui 7 BROWSE_X BROWSE_Y BROWSE_W BROWSE_H BORDER 10)
+  (window-text ui (center-x BROWSE_X BROWSE_W "浏览") (+ BROWSE_Y 13) 1 "浏览" ACCENT)
+  ;; 主按钮: 亮蓝底 + 白字 + 底部深蓝边
+  (window-shape ui 6 MB_X (+ MB_Y 5) MB_W MB_H ACCENT_DK 14)
   (window-shape ui 6 MB_X MB_Y MB_W MB_H
     (if busy BTN_DIS (if is-pending AMBER ACCENT)) 14)
   (if (not busy)
-      (window-shape ui 6 (+ MB_X 10) (+ MB_Y (- MB_H 5)) (- MB_W 20) 2
-        (if is-pending AMBER_HI ACCENT_DK) 1)
-      0)
-  (window-text ui (center-x2 MB_X MB_W (if busy "处理中" mlabel)) (+ MB_Y 18) 2
+      (window-shape ui 6 (+ MB_X 10) (+ MB_Y 6) (- MB_W 20) 8
+        (if is-pending AMBER_HI ACCENT_HI) 5) 0)
+  (window-text ui (center-x2 MB_X MB_W (if busy "处理中" mlabel)) (+ MB_Y 16) 2
                 (if busy "处理中" mlabel)
                 (if busy DIM2 (if is-pending DARK WHITE)))
-  ;; 状态卡: 状态圆点 + 文字
+  ;; 状态卡: 白卡片 + 描边 + 状态点
   (window-shape ui 6 CARD_X CARD_Y CARD_W CARD_H CARD 10)
-  (window-shape ui 6 (+ CARD_X 14) (+ CARD_Y 17) 6 6
-    (if (or busy (equal? pending nav)) AMBER CYAN) 3)
-  (window-text ui (+ CARD_X 28) (+ CARD_Y 17) 1 status-msg TEXT)
-  ;; 进度文字行(阶段/数量 左, 百分比 右)
+  (window-shape ui 7 CARD_X CARD_Y CARD_W CARD_H SEPLINE 10)
+  (window-shape ui 6 (+ CARD_X 14) (+ CARD_Y 17) 8 8
+    (if (or busy (equal? pending nav)) AMBER CYAN) 4)
+  (window-text ui (+ CARD_X 30) (+ CARD_Y 14) 1 status-msg TEXT)
+  ;; 进度文字行
   (if (> ptotal 0)
       (let ((sl (if (equal? pstage "launch") "启动"
                     (if (equal? pstage "download") "下载" pstage)))
             (pct (str (floor (/ (* 100 pcur) ptotal)) "%")))
-        (window-text ui BAR_X (- BAR_Y 22) 1 (str sl "  " pcur "/" ptotal) DIM)
-        (window-text ui (- (+ BAR_X BAR_W) (* (length pct) 8)) (- BAR_Y 22) 1
-                     pct (if (>= pcur ptotal) GREEN ACCENT_HI)))
+        (window-text ui BAR_X (- BAR_Y 24) 1 (str sl "  " pcur "/" ptotal) DIM)
+        (window-text ui (- (+ BAR_X BAR_W) (* (length pct) 8)) (- BAR_Y 24) 1
+                     pct (if (>= pcur ptotal) GREEN ACCENT)))
       0)
-  ;; 细进度条(进行中靛蓝 / 完成绿色)
-  (window-shape ui 6 BAR_X (+ BAR_Y 2) BAR_W 6 BTN_DIS 3)
+  ;; 进度条
+  (window-shape ui 6 BAR_X (+ BAR_Y 2) BAR_W 6 PANEL 3)
   (if (> ptotal 0)
       (let ((pw (floor (/ (* BAR_W pcur) ptotal))))
         (if (> pw 0)
@@ -368,83 +387,76 @@
                           (if (>= pcur ptotal) GREEN ACCENT) 3)
             0))
       0)
-  ;; 底部提示
   (window-shape ui 1 MAIN_X (- WIN_H 44) MAIN_W 1 SEPLINE 0)
   (window-text ui MAIN_X (- WIN_H 32) 1 "按钮需点两次确认 · ESC 退出" DIM2))
 
 ;; ---------- 绘图: 账户登录页 ----------
-;; 类型徽标(右对齐小药丸): 微软=靛蓝 / LittleSkin=紫 / 离线=面板底
 (define (draw-type-pill ui px py tl tc)
   (window-shape ui 6 px py 92 22 (if (equal? tl "离线") PANEL tc) 8)
   (window-text ui (if (equal? tl "LittleSkin") (center-ascii px 92 tl) (center-x px 92 tl))
-               (+ py 5) 1 tl (if (equal? tl "离线") DIM WHITE)))
+               (+ py 3) 1 tl (if (equal? tl "离线") DIM WHITE)))
 
 (define (draw-account ui)
   (define ls-ready (and (not auth-busy) (not (equal? ls-user "")) (not (equal? ls-pass ""))))
-  ;; 标题 + 版本徽标 + 提示
-  (window-text ui MAIN_X 36 2 "账户登录" WHITE)
-  (window-shape ui 6 (+ MAIN_X 112) 41 62 20 PANEL 10)
-  (window-text ui (+ MAIN_X 120) 44 1 (str "MC " VERSION) ACCENT_HI)
+  ;; 标题 + 提示
+  (window-text ui MAIN_X 30 2 "账户登录" TEXT)
+  (window-shape ui 6 (+ MAIN_X 124) 33 78 22 ACCENT 11)
+  (window-text ui (+ MAIN_X 130) 36 1 (str "MC " VERSION) WHITE)
   (draw-msg ui MAIN_X 68)
-  (window-shape ui 1 MAIN_X 106 MAIN_W 1 SEPLINE 0)
-  ;; 当前账户卡(52 高, 两行: 名字 + 类型/短 uuid; 右侧类型徽标)
+  (window-shape ui 1 MAIN_X 100 MAIN_W 1 SEPLINE 0)
+  ;; 当前账户卡
   (window-shape ui 6 AC_CARD_X AC_CARD_Y AC_CARD_W AC_CARD_H CARD 12)
+  (window-shape ui 7 AC_CARD_X AC_CARD_Y AC_CARD_W AC_CARD_H SEPLINE 12)
   (window-shape ui 6 AC_CARD_X (+ AC_CARD_Y 12) 3 (- AC_CARD_H 24) CYAN 2)
   (if (equal? cur-uuid "")
       (begin
-        (window-text ui (+ AC_CARD_X 18) (+ AC_CARD_Y 20) 1 "当前：离线模式（启动页填写玩家名）" DIM)
+        (window-text ui (+ AC_CARD_X 18) (+ AC_CARD_Y 17) 1 "当前：离线模式（启动页填写玩家名）" DIM)
         (draw-type-pill ui (+ AC_CARD_X AC_CARD_W -104) (+ AC_CARD_Y 15) "离线" DIM))
       (let ((cur (find-acct cur-uuid)))
         (if (null? cur)
-            (window-text ui (+ AC_CARD_X 18) (+ AC_CARD_Y 20) 1 "未知账户" TEXT)
+            (window-text ui (+ AC_CARD_X 18) (+ AC_CARD_Y 17) 1 "未知账户" TEXT)
             (begin
-              (window-text ui (+ AC_CARD_X 18) (+ AC_CARD_Y 10) 1 (get cur 1) TEXT)
-              (window-text ui (+ AC_CARD_X 18) (+ AC_CARD_Y 29) 1
+              (window-text ui (+ AC_CARD_X 18) (+ AC_CARD_Y 7) 1 (get cur 1) TEXT)
+              (window-text ui (+ AC_CARD_X 18) (+ AC_CARD_Y 27) 1
                 (str (type-label (get cur 0)) " / " (head8 (get cur 2)))
                 (type-color (get cur 0)))
               (draw-type-pill ui (+ AC_CARD_X AC_CARD_W -104) (+ AC_CARD_Y 15)
                               (type-label (get cur 0)) (type-color (get cur 0)))))))
-  ;; 微软登录按钮: 纯色 + 底部细边
+  ;; 微软登录按钮: 亮蓝底白字 + 深蓝边
+  (window-shape ui 6 MS_X (+ MS_Y 4) MS_W MS_H ACCENT_DK 10)
   (window-shape ui 6 MS_X MS_Y MS_W MS_H (if auth-busy BTN_DIS ACCENT) 10)
   (if (not auth-busy)
-      (window-shape ui 6 (+ MS_X 10) (+ MS_Y (- MS_H 4)) (- MS_W 20) 2 ACCENT_DK 1)
-      0)
+      (window-shape ui 6 (+ MS_X 10) (+ MS_Y 5) (- MS_W 20) 7 ACCENT_HI 4) 0)
   (window-text ui (center-x MS_X MS_W (if auth-busy "等待浏览器完成" "使用微软账号登录"))
-                (+ MS_Y 13) 1 (if auth-busy "等待浏览器完成" "使用微软账号登录")
+                (+ MS_Y 11) 1 (if auth-busy "等待浏览器完成" "使用微软账号登录")
                 (if auth-busy DIM2 WHITE))
-  ;; 右侧「刷新」: 用保存的 refresh token 静默续期, 不开浏览器
-  (window-shape ui 6 MS_REFRESH_X MS_Y MS_REFRESH_W MS_H (if auth-busy BTN_DIS PANEL) 10)
-  (window-shape ui 7 MS_REFRESH_X MS_Y MS_REFRESH_W MS_H (if auth-busy BTN_DIS SEPLINE) 10)
-  (window-text ui (center-x MS_REFRESH_X MS_REFRESH_W "刷新") (+ MS_Y 13) 1 "刷新"
-                (if auth-busy DIM2 ACCENT_HI))
-  ;; 微软 Client ID 标签 + 输入框 + 保存
-  (window-text ui CID_X CID_LABEL_Y 1 "微软 Client ID（已内置，可自定义）" DIM2)
-  (draw-input ui CID_X CID_Y CID_W CID_H (equal? focus2 "cid") "粘贴你自己的 Client ID" ms-cid)
-  (window-shape ui 6 CID_SAVE_X CID_SAVE_Y CID_SAVE_W CID_SAVE_H (if (equal? focus2 "cid") ACCENT PANEL) 10)
-  (window-shape ui 7 CID_SAVE_X CID_SAVE_Y CID_SAVE_W CID_SAVE_H (if (equal? focus2 "cid") ACCENT SEPLINE) 10)
-  (window-text ui (center-x CID_SAVE_X CID_SAVE_W "保存") (+ CID_SAVE_Y 10) 1 "保存"
-                (if (equal? focus2 "cid") WHITE ACCENT_HI))
-  ;; LittleSkin 用户名
-  (window-text ui LSU_X LSU_LABEL_Y 1 "LittleSkin 用户名" DIM2)
+  ;; 刷新按钮
+  (window-shape ui 6 MS_REFRESH_X MS_Y MS_REFRESH_W MS_H PANEL 10)
+  (window-shape ui 7 MS_REFRESH_X MS_Y MS_REFRESH_W MS_H BORDER 10)
+  (window-text ui (center-x MS_REFRESH_X MS_REFRESH_W "刷新") (+ MS_Y 11) 1 "刷新" ACCENT)
+  ;; Client ID
+  (window-text ui CID_X CID_LABEL_Y 1 "微软 Client ID（已内置，可自定义）" DIM)
+  (draw-input ui CID_X CID_Y CID_W CID_H (equal? focus2 "cid") "粘贴你自己的 Client ID" (cid-short ms-cid))
+  (window-shape ui 6 CID_SAVE_X CID_SAVE_Y CID_SAVE_W CID_SAVE_H
+    (if (equal? focus2 "cid") ACCENT PANEL) 10)
+  (window-shape ui 7 CID_SAVE_X CID_SAVE_Y CID_SAVE_W CID_SAVE_H BORDER 10)
+  (window-text ui (center-x CID_SAVE_X CID_SAVE_W "保存") (+ CID_SAVE_Y 8) 1 "保存"
+                (if (equal? focus2 "cid") WHITE ACCENT))
+  ;; LittleSkin
+  (window-text ui LSU_X LSU_LABEL_Y 1 "LittleSkin 用户名" DIM)
   (draw-input ui LSU_X LSU_Y LSU_W LSU_H (equal? focus2 "lsu") "你的 LittleSkin 角色名" ls-user)
-  ;; LittleSkin 密码(掩码)
-  (window-text ui LSW_X LSW_LABEL_Y 1 "LittleSkin 密码" DIM2)
+  (window-text ui LSW_X LSW_LABEL_Y 1 "LittleSkin 密码" DIM)
   (draw-input ui LSW_X LSW_Y LSW_W LSW_H (equal? focus2 "lsw") "密码（不会保存）"
               (if (equal? ls-pass "") "" (mask ls-pass)))
-  ;; LittleSkin 登录按钮(禁用态可读)
+  (window-shape ui 6 LSB_X (+ LSB_Y 4) LSB_W LSB_H ACCENT_DK 10)
   (window-shape ui 6 LSB_X LSB_Y LSB_W LSB_H (if ls-ready ACCENT BTN_DIS) 10)
-  (if ls-ready
-      (window-shape ui 6 (+ LSB_X 10) (+ LSB_Y (- LSB_H 4)) (- LSB_W 20) 2 ACCENT_DK 1)
-      0)
-  (window-text ui (+ LSB_X 84) (+ LSB_Y 12) 1 "登录 LittleSkin"
+  (window-text ui (+ LSB_X 84) (+ LSB_Y 10) 1 "登录 LittleSkin"
                 (if ls-ready WHITE DIM2))
-  ;; 右侧「刷新」: Yggdrasil /refresh 静默续期
-  (window-shape ui 6 LS_REFRESH_X LSB_Y LS_REFRESH_W LSB_H (if auth-busy BTN_DIS PANEL) 10)
-  (window-shape ui 7 LS_REFRESH_X LSB_Y LS_REFRESH_W LSB_H (if auth-busy BTN_DIS SEPLINE) 10)
-  (window-text ui (center-x LS_REFRESH_X LS_REFRESH_W "刷新") (+ LSB_Y 12) 1 "刷新"
-                (if auth-busy DIM2 ACCENT_HI))
+  (window-shape ui 6 LS_REFRESH_X LSB_Y LS_REFRESH_W LSB_H PANEL 10)
+  (window-shape ui 7 LS_REFRESH_X LSB_Y LS_REFRESH_W LSB_H BORDER 10)
+  (window-text ui (center-x LS_REFRESH_X LS_REFRESH_W "刷新") (+ LSB_Y 10) 1 "刷新" ACCENT)
   ;; 已登录账户
-  (window-text ui MAIN_X AC_TITLE_Y 1 "已登录账户（点击切换）" DIM2)
+  (window-text ui MAIN_X AC_TITLE_Y 1 "已登录账户（点击切换）" DIM)
   (if (and (not (null? accs)) (> (length accs) AC_MAX))
       (let ((extra (str "共 " (length accs) " 个")))
         (window-text ui (- (+ MAIN_X MAIN_W) (labelw extra)) AC_TITLE_Y 1 extra DIM2))
@@ -457,13 +469,14 @@
             (if (< i AC_MAX)
                 (let ((y (+ AC_LIST_Y (* i AC_ITEM_H)))
                       (sel (equal? (get a 2) cur-uuid)))
-                  (window-shape ui 6 MAIN_X y MAIN_W (- AC_ITEM_H 4) (if sel ACCENT CARD) 7)
+                  (window-shape ui 6 MAIN_X y MAIN_W (- AC_ITEM_H 4)
+                    (if sel ACCENT CARD) 7)
                   (if sel 0
                       (window-shape ui 6 MAIN_X y 3 (- AC_ITEM_H 4) (type-color (get a 0)) 1))
-                  (window-text ui (+ MAIN_X 12) (+ y 3) 1 (get a 1) (if sel WHITE TEXT))
-                  (window-text ui (+ MAIN_X 150) (+ y 3) 1 (type-label (get a 0))
+                  (window-text ui (+ MAIN_X 12) (+ y 1) 1 (get a 1) (if sel WHITE TEXT))
+                  (window-text ui (+ MAIN_X 150) (+ y 1) 1 (type-label (get a 0))
                     (if sel WHITE (type-color (get a 0))))
-                  (window-text ui (+ MAIN_X 230) (+ y 3) 1 (head8 (get a 2))
+                  (window-text ui (+ MAIN_X 230) (+ y 1) 1 (head8 (get a 2))
                     (if sel WHITE DIM)))
                 0))
           (set! i (+ i 1)))))
