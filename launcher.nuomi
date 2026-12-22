@@ -78,7 +78,7 @@
 ;;    login_with_xbox 会返回 403 Invalid app registration。需到 aka.ms/mce-reviewappid
 ;;    提交 Java Edition Game Service API Review, 人工审核数天到数周。
 ;;    这一关不是代码能绕过的, 换成 OAuth2 授权码流 + PKCE 也一样要过。
-(define MS_CLIENT_ID_DEFAULT "00000000402b5328")
+(define MS_CLIENT_ID_DEFAULT "170105bd-9573-4222-b09c-6f24c3b77cd8") ; v1.0.2 内置(自注册应用可用本地文件覆盖)
 (define MS_SCOPE_RAW "XboxLive.signin offline_access")   ; --data-urlencode 用原文, curl 负责编码
 (define MS_TOKEN_URL "https://login.microsoftonline.com/consumers/oauth2/v2.0/token")
 (define MS_DEVICE_URL "https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode")
@@ -291,17 +291,34 @@
   (if (and (exists? FETCH_TMP) (> (file-size FETCH_TMP) 0))
       (read-file FETCH_TMP) nil))
 
-;; 粗略判断字符串像不像 JSON(首非空字符为 { 或 [)
-;;  用于识别 BMCLAPI 返回的「警告页」HTML 而不是真正的清单 JSON
+;; 粗略判断字符串像不像「完整」JSON:
+;;   开头(跳过空白)是 { 或 [，且结尾(跳过空白)是 } 或 ]
+;;  前半段用于识别 BMCLAPI 的「警告页」HTML；
+;;  后半段用于识别截断响应(曾遇到镜像返回半截 JSON 导致 json-parse 直接崩溃)。
 (define (json-body? s)
   (if (or (null? s) (not (string? s)) (equal? s "")) false
-    (let ((i 0) (n (length s)) (c ""))
-      (while (and (< i n) (or (equal? (set! c (substring s i (+ i 1))) " ")
-                              (equal? c "\t") (equal? c "\n") (equal? c "\r")))
-        (set! i (+ i 1)))
-      (if (>= i n) false
-        (or (equal? (substring s i (+ i 1)) "{")
-            (equal? (substring s i (+ i 1)) "["))))))
+    (let ((i 0) (n (length s)) (c "") (j 0) (ok false) (go true))
+      ;; 跳过开头空白
+      (while (and (< i n) go)
+        (set! c (substring s i (+ i 1)))
+        (if (or (equal? c " ") (equal? c "\t") (equal? c "\n") (equal? c "\r"))
+            (set! i (+ i 1))
+            (set! go false)))
+      (set! ok (if (>= i n) false
+                   (or (equal? (substring s i (+ i 1)) "{")
+                       (equal? (substring s i (+ i 1)) "["))))
+      (if (not ok) false
+        (begin
+          ;; 跳过结尾空白
+          (set! j (- n 1)) (set! go true)
+          (while (and (>= j 0) go)
+            (set! c (substring s j (+ j 1)))
+            (if (or (equal? c " ") (equal? c "\t") (equal? c "\n") (equal? c "\r"))
+                (set! j (- j 1))
+                (set! go false)))
+          (if (< j 0) false
+            (or (equal? (substring s j (+ j 1)) "}")
+                (equal? (substring s j (+ j 1)) "]"))))))))
 
 ;; 重试抓取: 反复抓直到内容「像 JSON」或次数耗尽
 ;;  应对 BMCLAPI 偶发「警告页」/TLS 抖动(实测同一地址多试几次往往能拿到真文件)
@@ -324,7 +341,14 @@
 ;;   镜像最多试 3 次(应对 BMCLAPI 偶发警告页/TLS 抖动), 仍失败再回退官方源(2 次)。
 (define (fetch-file official-url dest sha1)
   (define ok false) (define r 0) (define i 0)
+  ;; 0) 本地已存在且 SHA1 匹配 -> 直接跳过, 不重复下载
+  ;;    (之前注释写了这个语义但没实现, 导致 client.jar / 依赖库每次启动都重下)
+  (if (and (exists? dest) (not (null? sha1)) (not (equal? sha1 ""))
+           (equal? (sha1-file dest) sha1))
+      (set! ok true)
+      0)
   ;; 1) 镜像: 最多 3 次
+  (if (not ok) (begin
   (set! i 0)
   (while (and (not ok) (< i 3))
     (set! r (curl-download (mirror official-url) dest))
@@ -341,7 +365,8 @@
           (set! ok (and (= r 0) (exists? dest)
                         (or (null? sha1) (equal? sha1 "") (equal? (sha1-file dest) sha1))))
           (if (not ok) (set! i (+ i 1)) 0))))
-  (if ok 0 -1))
+  0)
+  (if ok 0 -1)))
 
 ;; 下载一个文件并校验 sha1(对上层暴露的入口)
 ;;   · 成功 -> 返回字节数(已存在且匹配则 0)
@@ -379,6 +404,52 @@
     (set! i (+ i 1)))
   failed)
 
+;; ---- 依赖库/原生库 并行下载通道(curl -K 清单) ----
+;; 只把「本地缺失」的条目写进清单; 已存在的稍后统一 SHA1 校验, 坏了再回退重下。
+;; 返回缺失条目个数
+(define (descs-cfg descs cfg-path)
+  (write-file cfg-path "")
+  (define buf "") (define cnt 0) (define todo 0)
+  (define n (if (null? descs) 0 (length descs)))
+  (define i 0) (define d nil) (define dest nil)
+  (while (< i n)
+    (set! d (get descs i))
+    (set! dest (str BASE_DIR SEP (get d 1)))
+    (if (exists? dest)
+        0
+        (begin
+          (set! buf (str buf "url = \"" (mirror (get d 2)) "\"\n"
+                         "output = \"" dest "\"\n"))
+          (set! cnt (+ cnt 1))
+          (set! todo (+ todo 1))
+          (if (= cnt 256) (begin (append-file cfg-path buf) (set! buf "") (set! cnt 0)) 0)))
+    (set! i (+ i 1)))
+  (if (> cnt 0) (append-file cfg-path buf) 0)
+  todo)
+
+;; 并行下载依赖库/原生库: 只下缺失项 -> 全量 SHA1 校验(已通过的跳过) -> 失败项逐个回退补拉
+;; 返回失败个数
+(define (download-descs-parallel descs kind)
+  (define n (if (null? descs) 0 (length descs)))
+  (define cfg (str BASE_DIR SEP "_descs.cfg"))
+  (define todo 0) (define failed 0) (define i 0) (define d nil) (define dest nil)
+  (set! todo (descs-cfg descs cfg))
+  (if (> todo 0)
+      (begin
+        (say (str "» 并行下载" kind " (" todo "/" n " 个缺失, 并发 " (str PARALLEL_MAX) ")..."))
+        (proc-run "curl" (list "-s" "-S" "-L" "-k" "-f" "--retry" "5" "--retry-delay" "1"
+                               "--parallel-max" (str PARALLEL_MAX) "--create-dirs" "-K" cfg)))
+      (say (str "  ✓ " kind "已全部存在, 跳过下载(仅做校验)")))
+  (while (< i n)
+    (set! d (get descs i))
+    (set! dest (str BASE_DIR SEP (get d 1)))
+    (if (= (download-verify (get d 2) dest (get d 3)) -1)
+        (set! failed (+ failed 1))
+        0)
+    (write-progress "lib" (+ i 1) n)
+    (set! i (+ i 1)))
+  failed)
+
 ;; ============================================================
 ;;  资源包下载(curl 并行通道)
 ;;
@@ -397,21 +468,29 @@
   (str "url = \"" ASSET_BASE (substring h 0 2) SEP h "\"\n"
        "output = \"" ASSETS_DIR SEP "objects" SEP (substring h 0 2) SEP h "\"\n"))
 
-;; 遍历全部资源对象, 分批写 curl -K 清单(避免一次性拼出巨型字符串)
+;; 遍历全部资源对象, 只把「本地缺失」的分批写 curl -K 清单
+;;   (已存在的跳过下载, 完整性由后面的 verify-assets 统一 SHA1 校验兜底)
+;;   返回需要下载的个数
 (define (build-asset-cfg cfg-path)
   (write-file cfg-path "")
-  (define buf "") (define cnt 0) (define o (json-get asset-objs "objects")) (define e nil) (define h nil)
+  (define buf "") (define cnt 0) (define todo 0)
+  (define o (json-get asset-objs "objects")) (define e nil) (define h nil) (define dest nil)
   (while (not (null? o))
     (set! e (car o))
     (set! h (json-get (cdr e) "hash"))
-    (set! buf (str buf (asset-entry-cfg h)))
-    (set! cnt (+ cnt 1))
-    (if (= cnt 256)
-        (begin (append-file cfg-path buf) (set! buf "") (set! cnt 0))
-        0)
+    (set! dest (str ASSETS_DIR SEP "objects" SEP (substring h 0 2) SEP h))
+    (if (exists? dest)
+        0
+        (begin
+          (set! buf (str buf (asset-entry-cfg h)))
+          (set! cnt (+ cnt 1))
+          (set! todo (+ todo 1))
+          (if (= cnt 256)
+              (begin (append-file cfg-path buf) (set! buf "") (set! cnt 0))
+              0)))
     (set! o (cdr o)))
   (if (> cnt 0) (append-file cfg-path buf) 0)
-  cnt)
+  todo)
 
 ;; 逐个 SHA1 校验, 失败/缺失的 hash 收集到全局 asset-fails
 (define (verify-assets)
@@ -454,13 +533,18 @@
         (set! j (+ j 1)))
       (say (str "    重试后仍有 " still " 个失败(可稍后重跑自动续传)")))))
 
-;; 并行通道: 生成清单 → curl 批量下 → 校验 → 重试失败项
+;; 并行通道: 生成缺失清单 → curl 批量下 → 全量校验 → 重试失败项
 (define (download-assets-parallel)
   (define cfg (str BASE_DIR SEP "assets_par.cfg"))
+  (define todo 0)
   (say (str "  生成 curl 清单 (" asset-count " 个)..."))
-  (build-asset-cfg cfg)
-  (say (str "» curl --parallel-max " (str PARALLEL_MAX) " 批量下载资源(" asset-count " 个, 静默)..."))
-  (proc-run "curl" (list "-s" "-S" "-L" "-k" "-f" "--retry" "5" "--retry-delay" "1" "--parallel-max" (str PARALLEL_MAX) "--create-dirs" "-K" cfg))
+  (set! todo (build-asset-cfg cfg))
+  (if (> todo 0)
+      (begin
+        (say (str "» curl --parallel-max " (str PARALLEL_MAX) " 批量下载缺失资源(" todo "/" asset-count " 个, 静默)..."))
+        (proc-run "curl" (list "-s" "-S" "-L" "-k" "-f" "--retry" "5" "--retry-delay" "1" "--parallel-max" (str PARALLEL_MAX) "--create-dirs" "-K" cfg))
+        0)
+      (say "  ✓ 资源对象已全部存在, 跳过下载(仅做校验)"))
   (set! asset-fails '())
   (verify-assets)
   (say (str "  校验完成: 失败/缺失 " afailed " 个"))
@@ -1165,20 +1249,31 @@
   ;; 5) 下载阶段(仅非 dry-run)
   (if (and ok (not dry?)) (begin
     (say "» 下载阶段...")
-    ;; client.jar
+    ;; client.jar (已存在且 SHA1 匹配会自动跳过)
     (download-verify client-url client-lp client-sha)
     ;; 依赖库(条目: [kind, 相对路径, URL, sha1])
-    (set! failed-libs (download-descs lib-descs "依赖库"))
+    ;;   USE_CURL_PARALLEL=true 时走 curl 并行通道(只下缺失项), 否则逐个串行兜底
+    (if USE_CURL_PARALLEL
+        (set! failed-libs (download-descs-parallel lib-descs "依赖库"))
+        (set! failed-libs (download-descs lib-descs "依赖库")))
     ;; 原生库: 下载 + 解压到 natives 目录
     (say (str "» 下载原生库 (" (length native-descs) " 个)并解压..."))
+    (if USE_CURL_PARALLEL
+        (set! failed-libs (+ failed-libs (download-descs-parallel native-descs "原生库")))
+        (begin
+          (set! ni 0)
+          (while (< ni (length native-descs))
+            (let* ((d (get native-descs ni))
+                   (dest (str BASE_DIR SEP (get d 1)))
+                   (r (download-verify (get d 2) dest (get d 3))))
+              (if (= r -1) (set! failed-libs (+ failed-libs 1)) 0))
+            (set! ni (+ ni 1)))))
+    ;; 解压原生库(解压本身幂等, 失败/不存在的文件跳过以免报错)
     (set! ni 0)
     (while (< ni (length native-descs))
       (let* ((d (get native-descs ni))
-             (dest (str BASE_DIR SEP (get d 1)))
-             (r (download-verify (get d 2) dest (get d 3))))
-        (if (= r -1) (set! failed-libs (+ failed-libs 1)) 0)
-        (unzip dest NATIVES_DIR)
-        0)
+             (dest (str BASE_DIR SEP (get d 1))))
+        (if (exists? dest) (unzip dest NATIVES_DIR) 0))
       (set! ni (+ ni 1)))
     (say (str "  ✓ 原生库解压完毕 -> " NATIVES_DIR))
     ;; 资源包(每个对象一个 sha1 命名的文件)

@@ -242,10 +242,13 @@ set NUOMI_MODE=auth-littleskin  && nuomi.exe launcher.nuomi   :: LittleSkin 外�
 > External ID 30 天试用租户不要卡但到期删除，client_id 会跟着失效，只适合临时验证。
 > 详见操作卡 [`azure-appid-guide.html`](https://ryan-cpu-lang.github.io/azure-appid-guide.html) 的 ⓪ 节。
 
-> ⚠️ **门槛一：必须自备 Azure 应用的 client_id**。
-> 早期各开源启动器共用的公共 ID `00000000402b5328` **已被微软从目录中移除**
-> （2026-11-05 实测仍返回 `AADSTS700016 unauthorized_client`）。借用官方启动器或别家启动器的
-> ID 违反微软应用条款，本项目不做。应用注册本身免费，前提是已过门槛零：
+> ✅ **v1.0.2 起已内置一个可用的 Microsoft Client ID，微软登录开箱即用，不用自己注册 Azure 应用**。
+> 早期各开源启动器共用的公共 ID `00000000402b5328` 已被微软移除（2026-11-05 实测
+> `AADSTS700016 unauthorized_client`）；本项目内置的是作者自己注册的应用，不是借用的官方/别家 ID。
+> 想换成自己的应用（例如已过 Mojang 白名单的），按下面 8 步注册后粘贴保存即可覆盖内置值。
+
+> ⚠️ **门槛零 + 门槛一只在「想用自己的 client_id」时才需要**：
+> 个人微软账号要先有一个 Microsoft Entra 目录（租户），应用注册本身免费，前提是已过门槛零：
 
 1. 打开 <https://portal.azure.com> 登录，右上角头像确认「当前目录」是 `xxx.onmicrosoft.com` 的真实租户（不是纯 GUID 的隐式目录）
 2. 搜索并进入 **Microsoft Entra ID** → 左侧 **App registrations** → **New registration**
@@ -259,7 +262,8 @@ set NUOMI_MODE=auth-littleskin  && nuomi.exe launcher.nuomi   :: LittleSkin 外�
 > 📘 **端到端图文教程（玩家向，照着点就能登）**：<https://ryan-cpu-lang.github.io/ms-login-tutorial.html>（官网，始终最新）。
 > 📖 应用注册每一步按钮位置和表单模板的详细图文卡：<https://ryan-cpu-lang.github.io/azure-appid-guide.html>
 
-配置存在 `%USERPROFILE%/.nuomi-mc/ms_client_id.txt`，填一次即可，之后不用再管。
+配置存在 `%USERPROFILE%/.nuomi-mc/ms_client_id.txt`，填一次即可，之后不用再管；
+**不填则直接用 v1.0.2 内置的 ID**（账户页输入框里能看到）。
 启动参数会带 `--clientId` / `--xuid` / `--userType msa` / `--accessToken`。
 
 > ⚠️ **门槛二：新应用还要过 Mojang 白名单审批**。
@@ -366,5 +370,6 @@ GUI 账户页下方的「已登录账户」列表，点一下就能切换当前�
     （缺资源只有贴图/音效报错，**游戏照样能进主菜单**）
 - 不支持多实例切换（但**支持多账户切换**，见第八节）
 - 离线模式每次启动都是新 UUID（皮肤只有默认 Steve/Alex）；登录后使用真实账户
-- 微软登录需要你自己注册 Azure 应用并填 client_id（公共 ID 已被微软下架，见 8.1），
-  且新应用还需通过 Mojang 的 App ID **人工审核**（<https://aka.ms/mce-reviewappid>）才能登录成功
+- 微软登录 v1.0.2 起**内置 client_id，开箱即用**（见 8.1）；想换成自己的应用仍可注册后覆盖。
+  注意：**换新 client_id 还需通过 Mojang 的 App ID 人工审核**
+  （<https://aka.ms/mce-reviewappid>）才能登录成功，内置 ID 已完成这一步。
